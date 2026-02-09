@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Customer Data App
 
-## Getting Started
+A Next.js application that fetches customer data from a public API, stores it in MongoDB, and displays the stored data.
 
-First, run the development server:
+## Data Flow
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+┌────────────────────┐    POST   ┌──────────────────┐    Store   ┌─────────┐
+│  Public API        │ ────────▶ │ /api/customers/  │ ─────────▶ │ MongoDB │
+│ (JSONPlaceholder)  │           │     sync         │            │         │
+└────────────────────┘           └──────────────────┘            └────┬────┘
+                                                                      │
+┌────────────────────┐    Display  ┌─────────────────┐    Fetch  ┌────┴────┐
+│  Frontend Page     │ ◀────────── │ /api/customers  │◀──────────│ MongoDB │
+└────────────────────┘             └─────────────────┘           └─────────┘
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. **Sync**: user clicks "Sync from API" → POST to `/api/customers/sync` → Fetches from JSONPlaceholder → Stores in MongoDB (with duplicate handling via upsert)
+2. **Display**: frontend fetches from `/api/customers` → Returns stored data from MongoDB → Displays in table
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Design Decisions
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **MongoDB Native Driver**: Used instead of Mongoose for simplicity - no schema validation needed for this use case
+- **Upsert for Duplicates**: Uses `bulkWrite` with `updateOne` + `upsert:true` to prevent duplicate entries based on `externalId`
+- **Connection Pooling**: In development, reuses connection across hot reloads via global variable
+- **Server-side Sync**: API fetches external data server-side to avoid CORS issues
 
-## Learn More
+## Setup
 
-To learn more about Next.js, take a look at the following resources:
+1. Clone the repository
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Create `.env.local` with your MongoDB URI:
+   ```
+   MONGODB_URI=mongodb+srv://<user>:<pass>@<cluster>.mongodb.net/happenix
+   ```
+4. Run the development server:
+   ```bash
+   npm run dev
+   ```
+5. Open http://localhost:3000
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## API Endpoints
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET  | `/api/customers` | fetch all customers from database |
+| POST | `/api/customers/sync` | sync data from public API to database |
